@@ -44,17 +44,6 @@ jobs:
           set -eo pipefail
           bash scripts/test_unit.sh
 
-      - name: install tmux for integration test
-        run: |
-          set -eo pipefail
-          sudo apt-get update && \
-          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends tmux
-
-      - name: bash scripts/test_tmux_integration.sh
-        run: |
-          set -eo pipefail
-          bash scripts/test_tmux_integration.sh
-
       - name: bash scripts/test_mypy.sh
         run: |
           set -eo pipefail

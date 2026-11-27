@@ -23,7 +23,7 @@ from typing import Any, Callable, List, Optional
 
 import evdev
 import requests
-import sounddevice
+import sounddevice  # type: ignore[import-untyped]
 
 KeyEventCallback = Callable[[], None]
 
@@ -167,7 +167,7 @@ class KeyboardMonitor:
         try:
             async for event in dev.async_read_loop():
                 if event.type == evdev.ecodes.EV_KEY:
-                    key_event = evdev.categorize(event)
+                    key_event = evdev.KeyEvent(event, allow_unknown=True)
                     if key_event.keycode == self.key_code:
                         if key_event.keystate == key_event.key_down:
                             logger.info(f"{self.key_code} pressed")

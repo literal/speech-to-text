@@ -72,8 +72,22 @@ class TestYdotoolOutput:
 
         mock_run.assert_called_once()
         call_args = mock_run.call_args[0][0]
-        assert "ydotool" in call_args
-        assert "hello world" in call_args
+        assert call_args[:2] == ["ydotool", "key"]
+        # Each character is a key press + release (US layout: h=35, e=18, ..., space=57),
+        # followed by a trailing space
+        assert call_args[2:6] == ["35:1", "35:0", "18:1", "18:0"]
+        assert call_args[-2:] == ["57:1", "57:0"]
+        assert len(call_args) == 2 + 2 * len("hello world ")
+
+    @patch('stt_client.subprocess.run')
+    def test_send_text_uppercase_uses_shift(self, mock_run):
+        """Uppercase letters are typed with shift held down."""
+        mock_run.return_value = Mock(returncode=0)
+
+        YdotoolOutput().send_text("A")
+
+        call_args = mock_run.call_args[0][0]
+        assert call_args[2:6] == ["42:1", "30:1", "30:0", "42:0"]
 
 
 class TestSpeechToTextClient:
