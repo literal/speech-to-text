@@ -34,10 +34,10 @@ jobs:
           ls -al /dev/snd || true
           ls -al /dev/input
 
-      - name: bash scripts/download_whisper_model.sh
+      - name: bash scripts/download_model.sh
         run: |
           set -eo pipefail
-          bash scripts/download_whisper_model.sh
+          bash scripts/download_model.sh
 
       - name: bash scripts/test_unit.sh
         run: |

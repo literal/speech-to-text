@@ -7,10 +7,10 @@
 
 ## Functionality overview
 
-Local speech-to-text for Linux using Whisper.
+Local speech-to-text for Linux using [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) (English + 24 other European languages, auto-detected), running on the CPU via [onnx-asr](https://github.com/istupakov/onnx-asr).
 
 The system uses a split architecture:
-- **Container**: Runs Whisper transcription model, exposes HTTP API
+- **Container**: Runs the speech recognition model, exposes HTTP API
 - **Host**: Lightweight Python client handles keyboard, audio, and text injection via ydotool
 
 Text injection works in any application (terminals, GUI apps, browsers) on both X11 and Wayland.
@@ -97,10 +97,10 @@ Host
    bash scripts/build_docker_image.sh
    ```
 
-3. Download the Whisper model:
+3. Download the speech model (about 2.5 GB, stored in `~/.speech-to-text/models`):
 
    ```bash
-   bash scripts/download_whisper_model.sh
+   bash scripts/download_model.sh
    ```
 
 ## Running
@@ -155,19 +155,57 @@ Configuration options are set in `scripts/setup_services.sh`. Edit this file bef
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `MODEL` | `small.en` | Whisper model to use |
+| `MODEL` | `nemo-parakeet-tdt-0.6b-v3` | [onnx-asr](https://github.com/istupakov/onnx-asr) model name or Hugging Face repo |
+| `QUANTIZATION` | _(none)_ | Set to `int8` for a smaller, slightly faster but less accurate model |
 | `PORT` | `5000` | HTTP port for the transcription API |
+| `VOCABULARY` | `~/.speech-to-text/vocabulary.txt` | Custom vocabulary file (used if it exists, see below) |
+| `BOOST_SCORE` | `3.0` | How strongly vocabulary terms are preferred |
+| `BEAM_SIZE` | `4` | Beam search width used with a vocabulary (larger: slightly more accurate, slower) |
 
 Service file: `/etc/systemd/system/stt-server.service`
+
+### Custom vocabulary
+
+Technical terms, product and company names that the model doesn't know (e.g. `XUL`, `XBL`,
+`MariaDB`) are often transcribed as similar-sounding words. List them in
+`~/.speech-to-text/vocabulary.txt`, one term per line, spelled exactly as they should appear:
+
+```text
+# Lines starting with # are comments
+MariaDB
+XBL
+XUL
+Jira
+```
+
+The server then prefers these spellings while decoding (*vocabulary boosting*: a beam search that gives
+word pieces of listed terms a bonus, which is taken back if a term is not completed). No list of
+misspellings is needed. Restart the server after editing the file (`sudo systemctl restart stt-server`).
+
+Tips:
+- Add terms when you notice them being misrecognized; the list can grow to thousands of terms.
+- If ordinary words start turning into listed terms, lower `BOOST_SCORE` (e.g. `2.0`); if listed
+  terms are still missed, raise it (e.g. `4.0`).
+- Boosting only chooses between spellings of what was *said*. Terms pronounced unlike their spelling
+  (e.g. `XUL`, pronounced "zool") need aliases: what the model writes instead. After transcription,
+  aliases are replaced by the term (whole words, case-insensitive; in multi-word aliases, spaces and
+  hyphens are interchangeable). Avoid aliases that are ordinary words.
+
+  ```text
+  XUL = zool, zul
+  PhpStorm = php storm
+  ```
+
+  The server log shows each replacement (`Alias replaced: 'zool' -> 'XUL'`).
 
 ### Client options
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `KEYBOARD_LAYOUT` | `de` | Keyboard layout (`us`, `de`) |
-| `LANGUAGE` | `auto` | Transcription language or `auto` |
+| `LANGUAGE` | `auto` | Ignored by Parakeet, which detects the language automatically |
 | `KEY` | `KEY_RIGHTMETA` | Activation key |
-| `PAD_SECONDS` | `30` | Silence padding in seconds |
+| `PAD_SECONDS` | `0` | Pad audio with silence to this duration in seconds. Keep at `0` for Parakeet: padding a short clip to e.g. 30 s makes it return empty text |
 
 Service file: `~/.config/systemd/user/stt-client.service`
 
@@ -202,10 +240,11 @@ bash scripts/test_mypy.sh
 ## Container: transcription_server.py
 
 Flask HTTP API that:
-- Loads Whisper model at startup
+- Loads the speech model at startup
 - Exposes `/transcribe` endpoint (POST raw PCM audio)
 - Exposes `/health` endpoint for container health checks
-- Exposes `/info` endpoint (returns model name and load status)
+- Exposes `/info` endpoint (returns model name, load status and number of vocabulary terms)
+- Optionally boosts a custom vocabulary (`vocabulary_boost.py`)
 - Returns JSON with transcribed text
 
 ## Host: stt_client.py

@@ -46,7 +46,7 @@ Requires=docker.service
 [Service]
 Type=simple
 User=$ACTUAL_USER
-Environment=MODEL=small
+Environment=MODEL=nemo-parakeet-tdt-0.6b-v3
 ExecStart=$PROJECT_DIR/scripts/start_server.sh
 ExecStop=/usr/bin/docker stop stt-transcription-server
 Restart=on-failure

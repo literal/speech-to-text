@@ -4,16 +4,16 @@ import wave
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import transcription_server
-from transcription_server import audio_bytes_to_numpy, load_model
+from transcription_server import audio_bytes_to_numpy, load_model, transcribe_audio
 
 
 class TestTranscriptionServer:
-    """Test transcription server functionality with actual Whisper model."""
+    """Test transcription server functionality with the actual speech model."""
 
     @classmethod
     def setup_class(cls):
-        """Load Whisper model once for all tests."""
-        load_model("small.en")
+        """Load the default model once for all tests."""
+        load_model()
 
     def load_real_audio(self) -> bytes:
         """Load the real hello speech WAV file.
@@ -78,15 +78,14 @@ class TestTranscriptionServer:
         assert result.dtype == np.float32
         assert len(result) == 2
 
-    def test_whisper_transcription_with_real_speech(self):
-        """Test Whisper transcription with real 'hello' speech audio."""
+    def test_transcription_with_real_speech(self):
+        """Test transcription with real 'hello' speech audio."""
         audio_bytes = self.load_real_audio()
 
         assert len(audio_bytes) > 0
 
         audio_np = audio_bytes_to_numpy(audio_bytes)
-        result = transcription_server.model.transcribe(audio_np, fp16=False, language="en")
-        text = result.get("text", "").strip()
+        text = transcribe_audio(audio_np)
 
         assert isinstance(text, str)
         result_lower = text.lower().strip()
@@ -96,6 +95,7 @@ class TestTranscriptionServer:
         """Test that empty audio is handled gracefully."""
         audio_np = audio_bytes_to_numpy(b"")
         assert len(audio_np) == 0
+        assert transcribe_audio(audio_np) == ""
 
     def test_file_exists(self):
         """Test that the required audio file exists."""
@@ -107,6 +107,12 @@ class TestTranscriptionServer:
         """Test that very short audio is handled gracefully."""
         short_audio = b"\x00\x00" * 1600  # 1600 samples = 0.1s at 16kHz
         audio_np = audio_bytes_to_numpy(short_audio)
-        result = transcription_server.model.transcribe(audio_np, fp16=False, language="en")
-        text = result.get("text", "").strip()
+        text = transcribe_audio(audio_np)
         assert isinstance(text, str)
+
+    def test_transcribe_endpoint_ignores_language(self):
+        """The /transcribe endpoint still accepts the client's language and padding parameters."""
+        client = transcription_server.app.test_client()
+        response = client.post("/transcribe?language=en&pad_seconds=2", data=self.load_real_audio())
+        assert response.status_code == 200
+        assert "hello" in response.get_json()["text"].lower()
