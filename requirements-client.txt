@@ -1,0 +1,4 @@
+# Host-side dependencies for stt_client.py (installed into .venv by scripts/setup_client_venv.sh)
+evdev
+requests
+sounddevice

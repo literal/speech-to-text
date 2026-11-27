@@ -57,6 +57,10 @@ TimeoutStopSec=30
 WantedBy=multi-user.target
 EOF
 
+# --- STT Client virtual environment ---
+echo "Setting up client virtual environment..."
+runuser -u "$ACTUAL_USER" -- bash "$SCRIPT_DIR/setup_client_venv.sh"
+
 # --- STT Client service (user service for PipeWire audio access) ---
 echo "Creating stt-client user service..."
 USER_SERVICE_DIR="$ACTUAL_HOME/.config/systemd/user"

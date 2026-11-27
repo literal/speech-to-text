@@ -69,11 +69,18 @@ Host
 
    Log out and back in for group changes to take effect.
 
-4. Install Python dependencies for the host client:
+4. Install Python 3 and PortAudio (used by the host client for audio capture):
 
    ```bash
-   pip install evdev sounddevice requests
+   # Arch/Manjaro
+   sudo pacman -S python portaudio
+
+   # Debian/Ubuntu
+   sudo apt install python3 python3-venv libportaudio2
    ```
+
+   The client's Python dependencies (`evdev`, `sounddevice`, `requests`) are installed into a
+   project-local virtual environment (`.venv`) by the setup script, so no system Python packages are needed.
 
 ## Setup
 
@@ -104,7 +111,7 @@ Install and start the systemd services:
 sudo bash scripts/setup_services.sh
 ```
 
-This creates and enables three services:
+This creates the client virtual environment (via `scripts/setup_client_venv.sh`) and creates and enables three services:
 - `ydotoold` - keyboard/mouse input daemon (system service)
 - `stt-server` - transcription server in Docker (system service)
 - `stt-client` - keyboard monitor and audio client (user service)
@@ -118,6 +125,14 @@ Manage system services:
 sudo systemctl status stt-server ydotoold
 sudo systemctl restart stt-server
 sudo journalctl -u stt-server -f
+```
+
+To create or update the client virtual environment without reinstalling the services (e.g. after
+a Python upgrade), run as your normal user:
+
+```bash
+bash scripts/setup_client_venv.sh
+systemctl --user restart stt-client
 ```
 
 Manage stt-client (user service):
